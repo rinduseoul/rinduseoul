@@ -1,0 +1,1371 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>뚱이네식당 손익·비용 관리</title>
+  <style>
+    :root {
+      --primary: #1e3a8a;
+      --primary-hover: #172554;
+      --primary-light: #eff6ff;
+      --accent: #0d9488;
+      --accent-light: #f0fdfa;
+      --warn: #d97706;
+      --warn-light: #fffbeb;
+      --danger: #e11d48;
+      --danger-light: #fff1f2;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.06);
+    }
+    * { box-sizing: border-box; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5; }
+
+    /* 로그인 화면 (비밀번호 단일 입력) */
+    #login-screen {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px;
+      background: radial-gradient(circle at top left, #1e3a8a 0%, #0f172a 60%, #0d9488 100%);
+    }
+    .login-box {
+      background: var(--card); width: 100%; max-width: 390px; padding: 38px 28px;
+      border-radius: 22px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.35); text-align: center;
+    }
+    .brand-badge {
+      display: inline-block; background: var(--primary-light); color: var(--primary);
+      font-size: 11px; font-weight: 800; padding: 4px 12px; border-radius: 99px; margin-bottom: 10px;
+      letter-spacing: 0.5px;
+    }
+    .login-box h1 { margin: 0 0 8px; font-size: 24px; font-weight: 800; color: var(--text); }
+    .login-box p { margin: 0 0 24px; font-size: 13px; color: var(--muted); }
+    .pin-input {
+      width: 100%; padding: 14px; font-size: 18px; border: 1.5px solid var(--border);
+      border-radius: 12px; text-align: center; letter-spacing: 6px; margin-bottom: 14px;
+    }
+    .pin-input:focus { outline: none; border-color: var(--primary); }
+    .btn-primary {
+      width: 100%; padding: 14px; border: none; border-radius: 12px;
+      background: linear-gradient(135deg, #1e3a8a, #2563eb); color: #fff;
+      font-size: 15px; font-weight: 700; cursor: pointer; transition: transform 0.1s, opacity 0.15s;
+    }
+    .btn-primary:hover { opacity: 0.94; }
+
+    /* 상단 헤더 & 5개 메뉴 */
+    header {
+      background: linear-gradient(90deg, #0f172a 0%, #1e3a8a 100%);
+      color: #fff; padding: 14px 20px;
+      display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 20;
+    }
+    header .title { font-weight: 800; font-size: 17px; letter-spacing: -0.3px; }
+    header .user-badge {
+      font-size: 12px; background: rgba(255,255,255,0.14); padding: 5px 12px; border-radius: 99px;
+      display: flex; align-items: center; gap: 10px;
+    }
+    header button.logout-btn {
+      background: #fff; color: var(--primary); border: none; border-radius: 6px;
+      padding: 4px 9px; font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    nav.tabs {
+      display: flex; overflow-x: auto; background: #fff; border-bottom: 1px solid var(--border);
+      position: sticky; top: 53px; z-index: 19; box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+    }
+    nav.tabs button {
+      flex: 1; min-width: 96px; padding: 14px 8px; border: none; background: transparent;
+      font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap;
+      border-bottom: 3px solid transparent; transition: all 0.15s;
+    }
+    nav.tabs button.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 800; background: #f8fafc; }
+
+    /* 메인 컨테이너 */
+    main { max-width: 1000px; margin: 20px auto; padding: 0 14px 70px; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; animation: fadeIn 0.2s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .card {
+      background: var(--card); border-radius: 16px; padding: 20px; margin-bottom: 18px;
+      box-shadow: var(--shadow); border: 1px solid var(--border);
+    }
+    .card.editing-mode {
+      border: 2px solid var(--warn); background: #fffdf7;
+    }
+    .card h2 {
+      margin: 0 0 16px; font-size: 16px; font-weight: 800; color: var(--text);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+      padding-bottom: 10px; border-bottom: 1px solid #f1f5f9;
+    }
+
+    /* 폼 & 버튼 */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    @media (max-width: 680px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+    .field { margin-bottom: 13px; }
+    .field label { display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 6px; }
+    .input-row { display: flex; gap: 6px; align-items: stretch; }
+    input, select {
+      width: 100%; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 10px;
+      font-size: 14px; background: #fff; color: var(--text);
+    }
+    input:focus, select:focus { outline: none; border-color: var(--primary); }
+
+    .btn-mini-add {
+      white-space: nowrap; padding: 0 11px; border: 1px solid #bfdbfe; background: var(--primary-light);
+      color: var(--primary); border-radius: 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .btn-mini-add.teal { border-color: #99f6e4; background: var(--accent-light); color: var(--accent); }
+    .btn-mini-add.amber { border-color: #fde68a; background: var(--warn-light); color: var(--warn); }
+    .btn-mini-del {
+      white-space: nowrap; padding: 0 10px; border: 1px solid #fecdd3; background: var(--danger-light);
+      color: var(--danger); border-radius: 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+
+    /* 요약 KPI 카드 */
+    .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px; }
+    .kpi {
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+      border: 1px solid var(--border); border-radius: 14px; padding: 14px 10px; text-align: center;
+    }
+    .kpi .k-label { font-size: 12px; font-weight: 600; color: var(--muted); }
+    .kpi .k-val { font-size: 17px; font-weight: 800; margin-top: 5px; word-break: keep-all; }
+    .plus { color: #1d4ed8; }
+    .minus { color: #e11d48; }
+
+    /* 테이블 & 액션 버튼 */
+    .table-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid #f1f5f9; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 11px 9px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: #f8fafc; font-weight: 700; color: #475569; white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #f8fafc; }
+    td.num, th.num { text-align: right; }
+
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 800;
+    }
+    .badge-sales { background: #dbeafe; color: #1e40af; }
+    .badge-exp { background: #ffe4e6; color: #be123c; }
+    .badge-user { background: #f1f5f9; color: #334155; }
+
+    .act-group { display: flex; gap: 4px; white-space: nowrap; }
+    .edit-btn {
+      border: 1px solid #fde68a; background: var(--warn-light); color: #b45309;
+      border-radius: 7px; padding: 4px 8px; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .del-btn {
+      border: 1px solid #fecdd3; background: var(--danger-light); color: var(--danger);
+      border-radius: 7px; padding: 4px 8px; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+
+    /* 구성비 막대 */
+    .ratio-item { margin-bottom: 15px; }
+    .ratio-head { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+    .ratio-bar-bg { width: 100%; height: 12px; background: #e2e8f0; border-radius: 99px; overflow: hidden; }
+    .ratio-bar-fill {
+      height: 100%; background: linear-gradient(90deg, #1e3a8a 0%, #0d9488 100%);
+      border-radius: 99px; transition: width 0.35s ease;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. 비밀번호 단일 입력 로그인 -->
+  <section id="login-screen">
+    <div class="login-box">
+      <div class="brand-badge">DDUNG'S KITCHEN P&amp;L</div>
+      <h1>뚱이네식당 손익관리</h1>
+      <p>비밀번호를 입력해 접속하세요</p>
+      <input type="password" id="login-pin" class="pin-input" placeholder="비밀번호 (초기: 1234)" maxlength="12" autofocus onkeydown="if(event.key==='Enter') handleLogin()" />
+      <button type="button" class="btn-primary" onclick="handleLogin()">로그인</button>
+      <p style="margin-top:14px; font-size:11px;">* 관계자 외 접속을 제한합니다.</p>
+    </div>
+  </section>
+
+  <!-- 2. 메인 앱 화면 -->
+  <div id="app-screen" style="display:none;">
+    <header>
+      <div class="title">뚱이네식당 손익·비용</div>
+      <div class="user-badge">
+        <span>뚱이네식당 관리자</span>
+        <button type="button" class="logout-btn" onclick="handleLogout()">로그아웃</button>
+      </div>
+    </header>
+
+    <!-- 5개 메뉴 탭 -->
+    <nav class="tabs">
+      <button type="button" class="active" onclick="switchTab('tab-today', this)">오늘입력</button>
+      <button type="button" onclick="switchTab('tab-daily', this)">일자별 현황</button>
+      <button type="button" onclick="switchTab('tab-report', this)">월·분기·연간 결산</button>
+      <button type="button" onclick="switchTab('tab-cost', this)">비용관리현황</button>
+      <button type="button" onclick="switchTab('tab-backup', this)">백업·보안</button>
+    </nav>
+
+    <main>
+      <!-- TAB 1: 오늘입력 -->
+      <section id="tab-today" class="tab-panel active">
+        <div class="card">
+          <h2>
+            <span>기준 일자 및 작성 담당자</span>
+            <button type="button" class="btn-mini-add amber" style="padding:7px 12px;" onclick="loadFixedCostsToToday()">+ 등록된 월 고정비 일괄 불러오기</button>
+          </h2>
+          <div class="grid-2">
+            <div class="field" style="margin-bottom:0;">
+              <label>입력 날짜</label>
+              <input type="date" id="entry-date" onchange="cancelEdit(); renderTodayList();" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>작성 담당자</label>
+              <select id="entry-author" onchange="saveLastAuthor()">
+                <option value="태훈">태훈</option>
+                <option value="재정">재정</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <!-- 매출 입력 / 수정 -->
+          <div class="card" id="sales-form-card">
+            <h2>
+              <span id="sales-form-title">매출 입력</span>
+              <button type="button" id="sales-cancel-edit" class="btn-mini-del" style="display:none;" onclick="cancelEdit()">수정 취소</button>
+            </h2>
+            <div class="field">
+              <label>매출 구분</label>
+              <select id="sales-type">
+                <option value="카드매출">카드매출</option>
+                <option value="현금매출">현금매출</option>
+                <option value="배달/기타매출">배달/기타매출</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>메모 / 비고</label>
+              <input type="text" id="sales-memo" placeholder="예: 점심/저녁 홀 매출" />
+            </div>
+            <div class="field">
+              <label>매출 금액 (원)</label>
+              <input type="number" id="sales-amount" placeholder="0" />
+            </div>
+            <button type="button" id="sales-submit-btn" class="btn-primary" onclick="saveSales()">매출 저장</button>
+          </div>
+
+          <!-- 비용 입력 / 수정 -->
+          <div class="card" id="exp-form-card">
+            <h2>
+              <span id="exp-form-title">비용 입력</span>
+              <button type="button" id="exp-cancel-edit" class="btn-mini-del" style="display:none;" onclick="cancelEdit()">수정 취소</button>
+            </h2>
+            <div class="field">
+              <label>비용 (대분류)</label>
+              <div class="input-row">
+                <select id="exp-category" onchange="updateSubCategoryOptions()"></select>
+                <button type="button" class="btn-mini-add" onclick="promptAddCategory()">+ 추가</button>
+                <button type="button" class="btn-mini-del" onclick="deleteSelectedCategory()">- 삭제</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>비용세부 (상세 품목)</label>
+              <div class="input-row">
+                <select id="exp-subcategory"></select>
+                <button type="button" class="btn-mini-add teal" onclick="promptAddSubCategory()">+ 추가</button>
+                <button type="button" class="btn-mini-del" onclick="deleteSelectedSubCategory()">- 삭제</button>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label>거래처 (자동완성 지원)</label>
+                <input type="text" id="exp-vendor" list="vendor-datalist" placeholder="선택 또는 직접 입력" />
+                <datalist id="vendor-datalist"></datalist>
+              </div>
+              <div class="field">
+                <label>주문량</label>
+                <input type="text" id="exp-qty" placeholder="예: 10kg, 2박스" />
+              </div>
+            </div>
+            <div class="field">
+              <label>금액 (원)</label>
+              <input type="number" id="exp-amount" placeholder="0" />
+            </div>
+            <button type="button" id="exp-submit-btn" class="btn-primary" style="background:linear-gradient(135deg, #0f766e, #0d9488);" onclick="saveExpense()">비용 저장</button>
+          </div>
+        </div>
+
+        <!-- 선택 일자 내역 -->
+        <div class="card">
+          <h2>선택 일자 입력 내역</h2>
+          <div class="kpi-grid">
+            <div class="kpi"><div class="k-label">당일 매출</div><div class="k-val plus" id="today-sales-sum">0원</div></div>
+            <div class="kpi"><div class="k-label">당일 비용</div><div class="k-val minus" id="today-exp-sum">0원</div></div>
+            <div class="kpi"><div class="k-label">당일 손익</div><div class="k-val" id="today-net-sum">0원</div></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>구분</th>
+                  <th>항목 (비용 / 비용세부)</th>
+                  <th>거래처·주문량</th>
+                  <th class="num">금액</th>
+                  <th>작성자</th>
+                  <th>관리</th>
+                </tr>
+              </thead>
+              <tbody id="today-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: 일자별 현황 -->
+      <section id="tab-daily" class="tab-panel">
+        <div class="card">
+          <h2>
+            <span>일자별 손익 현황</span>
+            <input type="month" id="daily-month-filter" style="width:auto;" onchange="renderDailySummary()" />
+          </h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>일자</th>
+                  <th class="num">매출 합계</th>
+                  <th class="num">비용 합계</th>
+                  <th class="num">일 손익</th>
+                </tr>
+              </thead>
+              <tbody id="daily-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: 월·분기·연간 결산 -->
+      <section id="tab-report" class="tab-panel">
+        <div class="card">
+          <h2>
+            <span>기간별 손익 결산</span>
+            <div style="display:flex; gap:8px;">
+              <select id="report-year" style="width:auto;" onchange="renderReport()"></select>
+              <select id="report-period" style="width:auto;" onchange="renderReport()">
+                <option value="monthly">월별 결산</option>
+                <option value="quarterly">분기별 결산</option>
+                <option value="yearly">연간 결산</option>
+              </select>
+            </div>
+          </h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>기간</th>
+                  <th class="num">총 매출</th>
+                  <th class="num">총 비용</th>
+                  <th class="num">순이익</th>
+                  <th class="num">이익률</th>
+                </tr>
+              </thead>
+              <tbody id="report-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: 비용관리현황 -->
+      <section id="tab-cost" class="tab-panel">
+        <div class="card">
+          <h2>
+            <span>비용관리현황 (항목별 구성비)</span>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <select id="cost-period-filter" style="width:auto;" onchange="renderCostAnalysis()">
+                <option value="month">이번 달</option>
+                <option value="quarter">이번 분기</option>
+                <option value="year">올해 연간</option>
+                <option value="all">전체 누적</option>
+              </select>
+              <select id="cost-cat-filter" style="width:auto;" onchange="renderCostAnalysis()">
+                <option value="ALL">전체 비용 항목</option>
+              </select>
+            </div>
+          </h2>
+
+          <div class="kpi-grid">
+            <div class="kpi"><div class="k-label">조회 기간 총 비용</div><div class="k-val minus" id="cost-total-amt">0원</div></div>
+            <div class="kpi"><div class="k-label">최대 지출 세부항목</div><div class="k-val" id="cost-top-item">-</div></div>
+            <div class="kpi"><div class="k-label">최대 항목 구성비</div><div class="k-val plus" id="cost-top-pct">0%</div></div>
+          </div>
+
+          <h3 style="font-size:14px; margin:16px 0 12px; color:#334155;">항목별 지출 구성비 (돼지고기, 닭고기 등 세부항목 기준)</h3>
+          <div id="cost-ratio-bars"></div>
+        </div>
+
+        <div class="card">
+          <h2>비용 세부항목별 상세 집계표</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>비용 (대분류)</th>
+                  <th>비용세부</th>
+                  <th class="num">건수</th>
+                  <th class="num">지출 합계</th>
+                  <th class="num">구성비(%)</th>
+                </tr>
+              </thead>
+              <tbody id="cost-detail-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>거래처별 매입액 집계 (선택 기간 기준)</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>거래처명</th>
+                  <th>주 거래 품목</th>
+                  <th class="num">거래 건수</th>
+                  <th class="num">매입 합계</th>
+                  <th class="num">매입 비중(%)</th>
+                </tr>
+              </thead>
+              <tbody id="vendor-summary-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: 백업·보안 -->
+      <section id="tab-backup" class="tab-panel">
+        <div class="card">
+          <h2>월 고정비 자동 불러오기 설정 (임대료·인건비 등)</h2>
+          <p style="font-size:13px; color:var(--muted); margin-top:0;">
+            매월 반복되는 고정비를 등록해 두면, [오늘입력] 화면에서 버튼 한 번으로 일괄 입력됩니다.
+          </p>
+          <div class="grid-3" style="margin-bottom:10px;">
+            <div>
+              <label style="font-size:11px; font-weight:700;">비용 (대분류)</label>
+              <select id="fixed-cat" onchange="updateFixedSubOptions()"></select>
+            </div>
+            <div>
+              <label style="font-size:11px; font-weight:700;">비용세부</label>
+              <select id="fixed-sub"></select>
+            </div>
+            <div>
+              <label style="font-size:11px; font-weight:700;">거래처 / 지급처</label>
+              <input type="text" id="fixed-vendor" placeholder="예: 건물주, 직원명" />
+            </div>
+          </div>
+          <div class="input-row" style="margin-bottom:14px;">
+            <input type="number" id="fixed-amount" placeholder="월 고정 금액 (원)" />
+            <button type="button" class="btn-mini-add teal" style="padding:0 16px;" onclick="addFixedCostTemplate()">+ 고정비 항목 추가</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>비용 / 비용세부</th>
+                  <th>거래처</th>
+                  <th class="num">월 고정 금액</th>
+                  <th>삭제</th>
+                </tr>
+              </thead>
+              <tbody id="fixed-cost-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>세무신고용 엑셀(CSV) 다운로드 및 데이터 백업</h2>
+          <p style="font-size:13px; color:var(--muted); margin-top:0;">
+            세무사 전달 및 부가세·종합소득세 신고용 엑셀(CSV) 파일 추출 또는 전체 장부 백업·복원을 실행합니다.
+          </p>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+            <select id="tax-csv-year" style="width:auto;"></select>
+            <button type="button" class="btn-primary" style="width:auto; padding:11px 18px; background:linear-gradient(135deg, #0f766e, #0d9488);" onclick="exportTaxCSV()">세무신고용 엑셀(CSV) 다운로드</button>
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; padding-top:12px; border-top:1px solid #f1f5f9;">
+            <button type="button" class="btn-primary" style="width:auto; padding:11px 18px;" onclick="exportBackup()">전체 백업 파일 저장 (.json)</button>
+            <label class="btn-mini-add" style="padding:11px 18px; display:inline-flex; align-items:center; cursor:pointer;">
+              백업 파일 불러오기 (.json)
+              <input type="file" accept=".json" style="display:none;" onchange="importBackup(event)" />
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>로그인 비밀번호 변경</h2>
+          <p style="font-size:13px; color:var(--muted); margin-top:0;">앱 접속 비밀번호를 변경합니다. (초기값: 1234)</p>
+          <div class="input-row" style="max-width:360px;">
+            <input type="password" id="new-pin-input" placeholder="새 비밀번호 입력 (4자리 이상)" maxlength="12" />
+            <button type="button" class="btn-mini-add" onclick="changePin()">비밀번호 변경</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const STORAGE_KEYS = {
+      RECORDS: 'ddung_pnl_records_v1',
+      CATEGORIES: 'ddung_expense_tree_v3',
+      VENDORS: 'ddung_saved_vendors_v1',
+      FIXED_COSTS: 'ddung_fixed_costs_v1',
+      MASTER_PIN: 'ddung_master_pin_v1',
+      LAST_AUTHOR: 'ddung_last_author_v1',
+      SESSION: 'ddung_logged_in_v1'
+    };
+
+    const DEFAULT_CATEGORIES = {
+      '식재료비': [
+        '돼지고기', '소고기', '닭고기', '공산품', '야채',
+        '순두부', '쌀', '새우', '얼음', '물', '음료수', '기타주문'
+      ],
+      '인건비': [
+        '주방직원', '홀직원', '직원보너스', '직원복지비'
+      ],
+      '임차및시설비': [
+        '임대료', '시설관리비', '시설유지보수비', '인테리어수리비', '냉난방환기시설관리비'
+      ],
+      '공과금 및 운영비': [
+        '전기요금', '수도요금', '가스요금', '인터넷/전화요금'
+      ],
+      '소모품 및 포장비': [
+        '포장용기', '비닐봉투', '일회용품', '주방세제',
+        '장갑앞치마', '주방소모품', '청소용품', '사무용품'
+      ],
+      '기타운영비': [
+        '카드결제수수료'
+      ],
+      '세금 및 보험': [
+        '사업장관련 세금', '사업관련 보험'
+      ],
+      '기타보수비': [
+        '주방기수리비', '시설설비관련수리비', '사업장관련비용'
+      ],
+      '업무활동비': [
+        '업무용차량', '업무차주유비', '업무활동비'
+      ]
+    };
+
+    let editingRecordId = null;
+
+    function getMasterPin() {
+      return localStorage.getItem(STORAGE_KEYS.MASTER_PIN) || '1234';
+    }
+
+    function getCategoryTree() {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.CATEGORIES) || 'null');
+      if (!saved) {
+        const prevV2 = JSON.parse(localStorage.getItem('ddung_expense_tree_v2') || 'null');
+        const base = prevV2 ? prevV2 : JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+        if (base['식재료비'] && !base['식재료비'].includes('기타주문')) {
+          base['식재료비'].push('기타주문');
+        }
+        saveCategoryTree(base);
+        return base;
+      }
+      return saved;
+    }
+
+    function saveCategoryTree(tree) {
+      localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(tree));
+    }
+
+    function getRecords() {
+      return JSON.parse(localStorage.getItem(STORAGE_KEYS.RECORDS) || '[]');
+    }
+
+    function saveRecords(list) {
+      localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(list));
+    }
+
+    // 거래처 자동완성
+    function getSavedVendors() {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.VENDORS) || '[]');
+      const fromRecords = getRecords()
+        .map(r => r.vendor)
+        .filter(v => v && v !== '-');
+      return Array.from(new Set([...saved, ...fromRecords]));
+    }
+
+    function registerVendor(vendorName) {
+      if (!vendorName || vendorName === '-') return;
+      const list = getSavedVendors();
+      if (!list.includes(vendorName)) {
+        list.push(vendorName);
+        localStorage.setItem(STORAGE_KEYS.VENDORS, JSON.stringify(list));
+      }
+      renderVendorDatalist();
+    }
+
+    function renderVendorDatalist() {
+      const dl = document.getElementById('vendor-datalist');
+      dl.innerHTML = '';
+      getSavedVendors().forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v;
+        dl.appendChild(opt);
+      });
+    }
+
+    // 단일 비밀번호 로그인
+    function handleLogin() {
+      const pinInput = document.getElementById('login-pin');
+      const pin = (pinInput.value || '').trim();
+      if (!pin) {
+        alert('비밀번호를 입력해 주세요.');
+        pinInput.focus();
+        return;
+      }
+      if (pin !== getMasterPin()) {
+        alert('비밀번호가 일치하지 않습니다. (초기 비밀번호: 1234)');
+        pinInput.value = '';
+        pinInput.focus();
+        return;
+      }
+      sessionStorage.setItem(STORAGE_KEYS.SESSION, 'true');
+      pinInput.value = '';
+      initApp();
+    }
+
+    function handleLogout() {
+      sessionStorage.removeItem(STORAGE_KEYS.SESSION);
+      document.getElementById('app-screen').style.display = 'none';
+      document.getElementById('login-screen').style.display = 'flex';
+      document.getElementById('login-pin').focus();
+    }
+
+    function saveLastAuthor() {
+      const val = document.getElementById('entry-author').value;
+      localStorage.setItem(STORAGE_KEYS.LAST_AUTHOR, val);
+    }
+
+    function initApp() {
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('app-screen').style.display = 'block';
+
+      const savedAuthor = localStorage.getItem(STORAGE_KEYS.LAST_AUTHOR);
+      if (savedAuthor) {
+        document.getElementById('entry-author').value = savedAuthor;
+      }
+
+      const todayStr = new Date().toISOString().slice(0, 10);
+      document.getElementById('entry-date').value = todayStr;
+      document.getElementById('daily-month-filter').value = todayStr.slice(0, 7);
+
+      initYearOptions();
+      renderCategorySelects();
+      renderVendorDatalist();
+      renderFixedCostList();
+      renderTodayList();
+      renderDailySummary();
+      renderReport();
+      renderCostAnalysis();
+    }
+
+    function switchTab(tabId, btnEl) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('nav.tabs button').forEach(b => b.classList.remove('active'));
+      document.getElementById(tabId).classList.add('active');
+      btnEl.classList.add('active');
+
+      if (tabId === 'tab-daily') renderDailySummary();
+      if (tabId === 'tab-report') renderReport();
+      if (tabId === 'tab-cost') renderCostAnalysis();
+      if (tabId === 'tab-backup') renderFixedCostList();
+    }
+
+    // 비용 / 비용세부 드롭다운 및 추가·삭제
+    function renderCategorySelects() {
+      const tree = getCategoryTree();
+      const catSel = document.getElementById('exp-category');
+      const filterSel = document.getElementById('cost-cat-filter');
+      const fixedCatSel = document.getElementById('fixed-cat');
+      const prevCat = catSel.value;
+
+      catSel.innerHTML = '';
+      fixedCatSel.innerHTML = '';
+      filterSel.innerHTML = '<option value="ALL">전체 비용 항목</option>';
+
+      Object.keys(tree).forEach(cat => {
+        catSel.add(new Option(cat, cat));
+        fixedCatSel.add(new Option(cat, cat));
+        filterSel.add(new Option(cat, cat));
+      });
+
+      if (prevCat && tree[prevCat]) catSel.value = prevCat;
+      updateSubCategoryOptions();
+      updateFixedSubOptions();
+    }
+
+    function updateSubCategoryOptions() {
+      const tree = getCategoryTree();
+      const cat = document.getElementById('exp-category').value;
+      const subSel = document.getElementById('exp-subcategory');
+      subSel.innerHTML = '';
+      (tree[cat] || ['기본항목']).forEach(sub => {
+        subSel.add(new Option(sub, sub));
+      });
+    }
+
+    function updateFixedSubOptions() {
+      const tree = getCategoryTree();
+      const cat = document.getElementById('fixed-cat').value;
+      const subSel = document.getElementById('fixed-sub');
+      subSel.innerHTML = '';
+      (tree[cat] || ['기본항목']).forEach(sub => {
+        subSel.add(new Option(sub, sub));
+      });
+    }
+
+    function promptAddCategory() {
+      const name = prompt('새로 추가할 [비용 대분류] 이름을 입력하세요:');
+      if (!name || !name.trim()) return;
+      const clean = name.trim();
+      const tree = getCategoryTree();
+      if (!tree[clean]) {
+        tree[clean] = ['기본항목'];
+        saveCategoryTree(tree);
+      }
+      renderCategorySelects();
+      document.getElementById('exp-category').value = clean;
+      updateSubCategoryOptions();
+    }
+
+    function deleteSelectedCategory() {
+      const cat = document.getElementById('exp-category').value;
+      if (!cat) return;
+      const tree = getCategoryTree();
+      if (Object.keys(tree).length <= 1) {
+        alert('최소 1개 이상의 비용 대분류는 유지해야 합니다.');
+        return;
+      }
+      if (!confirm(`[${cat}] 비용 대분류와 하위 세부항목을 목록에서 삭제하시겠습니까?\n(이미 저장된 장부 내역은 삭제되지 않습니다)`)) return;
+      delete tree[cat];
+      saveCategoryTree(tree);
+      renderCategorySelects();
+    }
+
+    function promptAddSubCategory() {
+      const cat = document.getElementById('exp-category').value;
+      const sub = prompt(`[${cat}] 아래에 추가할 [비용세부] 항목을 입력하세요:`);
+      if (!sub || !sub.trim()) return;
+      const clean = sub.trim();
+      const tree = getCategoryTree();
+      if (!tree[cat]) tree[cat] = [];
+      if (!tree[cat].includes(clean)) {
+        tree[cat].push(clean);
+        saveCategoryTree(tree);
+      }
+      updateSubCategoryOptions();
+      document.getElementById('exp-subcategory').value = clean;
+    }
+
+    function deleteSelectedSubCategory() {
+      const cat = document.getElementById('exp-category').value;
+      const sub = document.getElementById('exp-subcategory').value;
+      if (!cat || !sub) return;
+      const tree = getCategoryTree();
+      if (!tree[cat] || tree[cat].length <= 1) {
+        alert('각 대분류에는 최소 1개 이상의 세부항목이 필요합니다.');
+        return;
+      }
+      if (!confirm(`[${cat} > ${sub}] 세부항목을 목록에서 삭제하시겠습니까?`)) return;
+      tree[cat] = tree[cat].filter(item => item !== sub);
+      saveCategoryTree(tree);
+      updateSubCategoryOptions();
+    }
+
+    // 매출 저장 & 수정
+    function saveSales() {
+      const date = document.getElementById('entry-date').value;
+      const salesType = document.getElementById('sales-type').value;
+      const memo = document.getElementById('sales-memo').value.trim();
+      const amount = Number(document.getElementById('sales-amount').value);
+      const author = document.getElementById('entry-author').value || '태훈';
+
+      if (!date || amount <= 0) {
+        alert('날짜와 올바른 매출 금액을 입력해 주세요.');
+        return;
+      }
+
+      const list = getRecords();
+      if (editingRecordId) {
+        const idx = list.findIndex(r => r.id === editingRecordId);
+        if (idx !== -1 && list[idx].type === 'sales') {
+          list[idx] = {
+            ...list[idx],
+            date,
+            category: salesType,
+            subCategory: memo || '-',
+            amount,
+            author
+          };
+        }
+        cancelEdit();
+      } else {
+        list.push({
+          id: Date.now().toString(),
+          type: 'sales',
+          date,
+          category: salesType,
+          subCategory: memo || '-',
+          vendor: '-',
+          qty: '-',
+          amount,
+          author
+        });
+      }
+
+      saveRecords(list);
+      document.getElementById('sales-memo').value = '';
+      document.getElementById('sales-amount').value = '';
+      renderTodayList();
+    }
+
+    // 비용 저장 & 수정
+    function saveExpense() {
+      const date = document.getElementById('entry-date').value;
+      const category = document.getElementById('exp-category').value;
+      const subCategory = document.getElementById('exp-subcategory').value;
+      const vendor = document.getElementById('exp-vendor').value.trim() || '-';
+      const qty = document.getElementById('exp-qty').value.trim() || '-';
+      const amount = Number(document.getElementById('exp-amount').value);
+      const author = document.getElementById('entry-author').value || '태훈';
+
+      if (!date || amount <= 0) {
+        alert('날짜와 올바른 비용 금액을 입력해 주세요.');
+        return;
+      }
+
+      const list = getRecords();
+      if (editingRecordId) {
+        const idx = list.findIndex(r => r.id === editingRecordId);
+        if (idx !== -1 && list[idx].type === 'expense') {
+          list[idx] = {
+            ...list[idx],
+            date,
+            category,
+            subCategory,
+            vendor,
+            qty,
+            amount,
+            author
+          };
+        }
+        cancelEdit();
+      } else {
+        list.push({
+          id: Date.now().toString(),
+          type: 'expense',
+          date,
+          category,
+          subCategory,
+          vendor,
+          qty,
+          amount,
+          author
+        });
+      }
+
+      registerVendor(vendor);
+      saveRecords(list);
+      document.getElementById('exp-vendor').value = '';
+      document.getElementById('exp-qty').value = '';
+      document.getElementById('exp-amount').value = '';
+      renderTodayList();
+    }
+
+    function startEditRecord(id) {
+      const rec = getRecords().find(r => r.id === id);
+      if (!rec) return;
+      cancelEdit();
+      editingRecordId = id;
+      if (rec.author) {
+        document.getElementById('entry-author').value = rec.author;
+      }
+
+      if (rec.type === 'sales') {
+        document.getElementById('sales-form-card').classList.add('editing-mode');
+        document.getElementById('sales-form-title').textContent = '매출 내역 수정 중';
+        document.getElementById('sales-cancel-edit').style.display = 'inline-block';
+        document.getElementById('sales-submit-btn').textContent = '매출 수정 완료';
+        document.getElementById('sales-type').value = rec.category;
+        document.getElementById('sales-memo').value = rec.subCategory === '-' ? '' : rec.subCategory;
+        document.getElementById('sales-amount').value = rec.amount;
+        document.getElementById('sales-form-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else {
+        document.getElementById('exp-form-card').classList.add('editing-mode');
+        document.getElementById('exp-form-title').textContent = '비용 내역 수정 중';
+        document.getElementById('exp-cancel-edit').style.display = 'inline-block';
+        document.getElementById('exp-submit-btn').textContent = '비용 수정 완료';
+
+        const tree = getCategoryTree();
+        if (!tree[rec.category]) {
+          tree[rec.category] = [rec.subCategory];
+          saveCategoryTree(tree);
+          renderCategorySelects();
+        }
+        document.getElementById('exp-category').value = rec.category;
+        updateSubCategoryOptions();
+        if (!Array.from(document.getElementById('exp-subcategory').options).some(o => o.value === rec.subCategory)) {
+          document.getElementById('exp-subcategory').add(new Option(rec.subCategory, rec.subCategory));
+        }
+        document.getElementById('exp-subcategory').value = rec.subCategory;
+        document.getElementById('exp-vendor').value = rec.vendor === '-' ? '' : rec.vendor;
+        document.getElementById('exp-qty').value = rec.qty === '-' ? '' : rec.qty;
+        document.getElementById('exp-amount').value = rec.amount;
+        document.getElementById('exp-form-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+
+    function cancelEdit() {
+      editingRecordId = null;
+      document.getElementById('sales-form-card').classList.remove('editing-mode');
+      document.getElementById('sales-form-title').textContent = '매출 입력';
+      document.getElementById('sales-cancel-edit').style.display = 'none';
+      document.getElementById('sales-submit-btn').textContent = '매출 저장';
+
+      document.getElementById('exp-form-card').classList.remove('editing-mode');
+      document.getElementById('exp-form-title').textContent = '비용 입력';
+      document.getElementById('exp-cancel-edit').style.display = 'none';
+      document.getElementById('exp-submit-btn').textContent = '비용 저장';
+    }
+
+    function deleteRecord(id) {
+      if (!confirm('이 내역을 삭제하시겠습니까?')) return;
+      if (editingRecordId === id) cancelEdit();
+      const list = getRecords().filter(r => r.id !== id);
+      saveRecords(list);
+      renderTodayList();
+    }
+
+    function fmt(n) {
+      return Number(n || 0).toLocaleString('ko-KR') + '원';
+    }
+
+    function renderTodayList() {
+      const date = document.getElementById('entry-date').value;
+      const list = getRecords().filter(r => r.date === date);
+      let salesSum = 0, expSum = 0;
+      const tbody = document.getElementById('today-tbody');
+      tbody.innerHTML = '';
+
+      list.forEach(r => {
+        if (r.type === 'sales') salesSum += r.amount;
+        else expSum += r.amount;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><span class="badge ${r.type === 'sales' ? 'badge-sales' : 'badge-exp'}">${r.type === 'sales' ? '매출' : '비용'}</span></td>
+          <td><strong>${r.category}</strong> / ${r.subCategory}</td>
+          <td>${r.vendor} (${r.qty})</td>
+          <td class="num"><strong>${fmt(r.amount)}</strong></td>
+          <td><span class="badge badge-user">${r.author || '-'}</span></td>
+          <td>
+            <div class="act-group">
+              <button type="button" class="edit-btn" onclick="startEditRecord('${r.id}')">수정</button>
+              <button type="button" class="del-btn" onclick="deleteRecord('${r.id}')">삭제</button>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      if (list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#94a3b8; padding:20px;">등록된 내역이 없습니다.</td></tr>';
+      }
+
+      const net = salesSum - expSum;
+      document.getElementById('today-sales-sum').textContent = fmt(salesSum);
+      document.getElementById('today-exp-sum').textContent = fmt(expSum);
+      const netEl = document.getElementById('today-net-sum');
+      netEl.textContent = fmt(net);
+      netEl.className = 'k-val ' + (net >= 0 ? 'plus' : 'minus');
+    }
+
+    function renderDailySummary() {
+      const ym = document.getElementById('daily-month-filter').value;
+      const list = getRecords().filter(r => r.date && r.date.startsWith(ym));
+      const map = {};
+      list.forEach(r => {
+        if (!map[r.date]) map[r.date] = { sales: 0, exp: 0 };
+        if (r.type === 'sales') map[r.date].sales += r.amount;
+        else map[r.date].exp += r.amount;
+      });
+
+      const tbody = document.getElementById('daily-tbody');
+      tbody.innerHTML = '';
+      const dates = Object.keys(map).sort().reverse();
+      if (dates.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#94a3b8; padding:20px;">해당 월의 데이터가 없습니다.</td></tr>';
+        return;
+      }
+      dates.forEach(d => {
+        const net = map[d].sales - map[d].exp;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><strong>${d}</strong></td>
+          <td class="num plus">${fmt(map[d].sales)}</td>
+          <td class="num minus">${fmt(map[d].exp)}</td>
+          <td class="num ${net >= 0 ? 'plus' : 'minus'}"><strong>${fmt(net)}</strong></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function initYearOptions() {
+      const sel = document.getElementById('report-year');
+      const taxSel = document.getElementById('tax-csv-year');
+      const curYear = new Date().getFullYear();
+      sel.innerHTML = '';
+      taxSel.innerHTML = '<option value="ALL">전체 연도 통합</option>';
+      for (let y = curYear; y >= curYear - 3; y--) {
+        sel.add(new Option(y + '년', String(y)));
+        taxSel.add(new Option(y + '년 귀속분', String(y)));
+      }
+    }
+
+    function renderReport() {
+      const year = document.getElementById('report-year').value;
+      const mode = document.getElementById('report-period').value;
+      const list = getRecords().filter(r => r.date && r.date.startsWith(year));
+      const buckets = {};
+
+      list.forEach(r => {
+        const month = Number(r.date.slice(5, 7));
+        let key = year + '년 전체';
+        if (mode === 'monthly') key = `${year}-${String(month).padStart(2, '0')}`;
+        else if (mode === 'quarterly') key = `${year}년 ${Math.ceil(month / 3)}분기`;
+
+        if (!buckets[key]) buckets[key] = { sales: 0, exp: 0 };
+        if (r.type === 'sales') buckets[key].sales += r.amount;
+        else buckets[key].exp += r.amount;
+      });
+
+      const tbody = document.getElementById('report-tbody');
+      tbody.innerHTML = '';
+      const keys = Object.keys(buckets).sort();
+      if (keys.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#94a3b8; padding:20px;">결산 데이터가 없습니다.</td></tr>';
+        return;
+      }
+      keys.forEach(k => {
+        const s = buckets[k].sales;
+        const e = buckets[k].exp;
+        const net = s - e;
+        const margin = s > 0 ? ((net / s) * 100).toFixed(1) + '%' : '-';
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><strong>${k}</strong></td>
+          <td class="num plus">${fmt(s)}</td>
+          <td class="num minus">${fmt(e)}</td>
+          <td class="num ${net >= 0 ? 'plus' : 'minus'}"><strong>${fmt(net)}</strong></td>
+          <td class="num">${margin}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderCostAnalysis() {
+      const period = document.getElementById('cost-period-filter').value;
+      const catFilter = document.getElementById('cost-cat-filter').value;
+      const now = new Date();
+      const curYm = now.toISOString().slice(0, 7);
+      const curYear = String(now.getFullYear());
+      const curQ = Math.ceil((now.getMonth() + 1) / 3);
+
+      let expenses = getRecords().filter(r => r.type === 'expense');
+
+      expenses = expenses.filter(r => {
+        if (!r.date) return false;
+        if (period === 'month') return r.date.startsWith(curYm);
+        if (period === 'year') return r.date.startsWith(curYear);
+        if (period === 'quarter') {
+          const m = Number(r.date.slice(5, 7));
+          return r.date.startsWith(curYear) && Math.ceil(m / 3) === curQ;
+        }
+        return true;
+      });
+
+      if (catFilter !== 'ALL') {
+        expenses = expenses.filter(r => r.category === catFilter);
+      }
+
+      const totalAmt = expenses.reduce((acc, cur) => acc + cur.amount, 0);
+      const grouped = {};
+      const vendorMap = {};
+
+      expenses.forEach(r => {
+        const key = `${r.category}__${r.subCategory}`;
+        if (!grouped[key]) {
+          grouped[key] = { category: r.category, subCategory: r.subCategory, count: 0, amount: 0 };
+        }
+        grouped[key].count += 1;
+        grouped[key].amount += r.amount;
+
+        const vName = (r.vendor && r.vendor !== '-') ? r.vendor : '미지정 거래처';
+        if (!vendorMap[vName]) {
+          vendorMap[vName] = { vendor: vName, items: new Set(), count: 0, amount: 0 };
+        }
+        vendorMap[vName].items.add(r.subCategory);
+        vendorMap[vName].count += 1;
+        vendorMap[vName].amount += r.amount;
+      });
+
+      const items = Object.values(grouped).sort((a, b) => b.amount - a.amount);
+      const vendors = Object.values(vendorMap).sort((a, b) => b.amount - a.amount);
+
+      document.getElementById('cost-total-amt').textContent = fmt(totalAmt);
+      if (items.length > 0 && totalAmt > 0) {
+        const topPct = ((items[0].amount / totalAmt) * 100).toFixed(1);
+        document.getElementById('cost-top-item').textContent = `${items[0].subCategory} (${items[0].category})`;
+        document.getElementById('cost-top-pct').textContent = `${topPct}%`;
+      } else {
+        document.getElementById('cost-top-item').textContent = '-';
+        document.getElementById('cost-top-pct').textContent = '0%';
+      }
+
+      const barsEl = document.getElementById('cost-ratio-bars');
+      const tbody = document.getElementById('cost-detail-tbody');
+      const vTbody = document.getElementById('vendor-summary-tbody');
+      barsEl.innerHTML = '';
+      tbody.innerHTML = '';
+      vTbody.innerHTML = '';
+
+      if (items.length === 0) {
+        barsEl.innerHTML = '<p style="color:#94a3b8; font-size:13px;">해당 조건의 비용 내역이 없습니다.</p>';
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#94a3b8; padding:20px;">데이터 없음</td></tr>';
+        vTbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#94a3b8; padding:20px;">거래처 매입 데이터 없음</td></tr>';
+        return;
+      }
+
+      items.forEach(item => {
+        const pct = totalAmt > 0 ? ((item.amount / totalAmt) * 100).toFixed(1) : '0.0';
+
+        const div = document.createElement('div');
+        div.className = 'ratio-item';
+        div.innerHTML = `
+          <div class="ratio-head">
+            <span>[${item.category}] <strong>${item.subCategory}</strong></span>
+            <span>${fmt(item.amount)} (${pct}%)</span>
+          </div>
+          <div class="ratio-bar-bg">
+            <div class="ratio-bar-fill" style="width:${pct}%;"></div>
+          </div>
+        `;
+        barsEl.appendChild(div);
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${item.category}</td>
+          <td><strong>${item.subCategory}</strong></td>
+          <td class="num">${item.count}건</td>
+          <td class="num minus"><strong>${fmt(item.amount)}</strong></td>
+          <td class="num plus"><strong>${pct}%</strong></td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      vendors.forEach(v => {
+        const vPct = totalAmt > 0 ? ((v.amount / totalAmt) * 100).toFixed(1) : '0.0';
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><strong>${v.vendor}</strong></td>
+          <td>${Array.from(v.items).join(', ')}</td>
+          <td class="num">${v.count}건</td>
+          <td class="num minus"><strong>${fmt(v.amount)}</strong></td>
+          <td class="num plus"><strong>${vPct}%</strong></td>
+        `;
+        vTbody.appendChild(tr);
+      });
+    }
+
+    // 고정비 관리 및 일괄 불러오기
+    function getFixedCosts() {
+      return JSON.parse(localStorage.getItem(STORAGE_KEYS.FIXED_COSTS) || '[]');
+    }
+
+    function saveFixedCosts(list) {
+      localStorage.setItem(STORAGE_KEYS.FIXED_COSTS, JSON.stringify(list));
+    }
+
+    function addFixedCostTemplate() {
+      const category = document.getElementById('fixed-cat').value;
+      const subCategory = document.getElementById('fixed-sub').value;
+      const vendor = document.getElementById('fixed-vendor').value.trim() || '-';
+      const amount = Number(document.getElementById('fixed-amount').value);
+
+      if (amount <= 0) {
+        alert('올바른 월 고정 금액을 입력해 주세요.');
+        return;
+      }
+
+      const list = getFixedCosts();
+      list.push({ id: Date.now().toString(), category, subCategory, vendor, amount });
+      saveFixedCosts(list);
+      registerVendor(vendor);
+      document.getElementById('fixed-vendor').value = '';
+      document.getElementById('fixed-amount').value = '';
+      renderFixedCostList();
+    }
+
+    function deleteFixedCostTemplate(id) {
+      const list = getFixedCosts().filter(f => f.id !== id);
+      saveFixedCosts(list);
+      renderFixedCostList();
+    }
+
+    function renderFixedCostList() {
+      const list = getFixedCosts();
+      const tbody = document.getElementById('fixed-cost-tbody');
+      tbody.innerHTML = '';
+      if (list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#94a3b8; padding:16px;">등록된 월 고정비가 없습니다.</td></tr>';
+        return;
+      }
+      list.forEach(f => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><strong>${f.category}</strong> / ${f.subCategory}</td>
+          <td>${f.vendor}</td>
+          <td class="num minus"><strong>${fmt(f.amount)}</strong></td>
+          <td><button type="button" class="del-btn" onclick="deleteFixedCostTemplate('${f.id}')">삭제</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function loadFixedCostsToToday() {
+      const fixedList = getFixedCosts();
+      if (fixedList.length === 0) {
+        alert('등록된 월 고정비가 없습니다.\n[백업·보안] 탭에서 임대료·인건비 등 고정비를 먼저 등록해 주세요.');
+        return;
+      }
+      const date = document.getElementById('entry-date').value;
+      const author = document.getElementById('entry-author').value || '태훈';
+      if (!confirm(`등록된 월 고정비 ${fixedList.length}건을 [${date}] 날짜에 일괄 등록하시겠습니까?`)) return;
+
+      const records = getRecords();
+      fixedList.forEach((f, idx) => {
+        records.push({
+          id: `${Date.now()}_${idx}`,
+          type: 'expense',
+          date,
+          category: f.category,
+          subCategory: f.subCategory,
+          vendor: f.vendor,
+          qty: '월고정비',
+          amount: f.amount,
+          author
+        });
+      });
+      saveRecords(records);
+      renderTodayList();
+      alert(`월 고정비 ${fixedList.length}건이 등록되었습니다.`);
+    }
+
+    // 세무신고용 엑셀(CSV) 다운로드
+    function exportTaxCSV() {
+      const year = document.getElementById('tax-csv-year').value;
+      let records = getRecords().sort((a, b) => a.date.localeCompare(b.date));
+      if (year !== 'ALL') {
+        records = records.filter(r => r.date && r.date.startsWith(year));
+      }
+      if (records.length === 0) {
+        alert('내보낼 장부 데이터가 없습니다.');
+        return;
+      }
+
+      const headers = ['일자', '구분', '비용/매출분류', '세부항목/비고', '거래처', '주문량', '금액(원)', '작성자'];
+      const rows = records.map(r => [
+        r.date,
+        r.type === 'sales' ? '매출' : '비용',
+        r.category,
+        r.subCategory,
+        r.vendor,
+        r.qty,
+        r.amount,
+        r.author || ''
+      ]);
+
+      const csvContent = '\uFEFF' + [headers, ...rows]
+        .map(row => row.map(cell => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `뚱이네식당_세무신고용장부_${year}_${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // 비밀번호 변경 & 백업
+    function changePin() {
+      const newPin = document.getElementById('new-pin-input').value.trim();
+      if (newPin.length < 4) {
+        alert('비밀번호는 4자리 이상 입력해 주세요.');
+        return;
+      }
+      localStorage.setItem(STORAGE_KEYS.MASTER_PIN, newPin);
+      document.getElementById('new-pin-input').value = '';
+      alert('로그인 비밀번호가 변경되었습니다.');
+    }
+
+    function exportBackup() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        records: getRecords(),
+        categories: getCategoryTree(),
+        vendors: getSavedVendors(),
+        fixedCosts: getFixedCosts(),
+        masterPin: getMasterPin()
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `뚱이네식당_손익백업_${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (data.records) saveRecords(data.records);
+          if (data.categories) saveCategoryTree(data.categories);
+          if (data.vendors) localStorage.setItem(STORAGE_KEYS.VENDORS, JSON.stringify(data.vendors));
+          if (data.fixedCosts) saveFixedCosts(data.fixedCosts);
+          if (data.masterPin) localStorage.setItem(STORAGE_KEYS.MASTER_PIN, data.masterPin);
+          alert('백업 데이터가 성공적으로 복원되었습니다.');
+          renderCategorySelects();
+          renderVendorDatalist();
+          renderFixedCostList();
+          renderTodayList();
+          renderCostAnalysis();
+        } catch (err) {
+          alert('올바른 백업 JSON 파일이 아닙니다.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (sessionStorage.getItem(STORAGE_KEYS.SESSION) === 'true') {
+        initApp();
+      }
+    });
+  </script>
+</body>
+</html>
